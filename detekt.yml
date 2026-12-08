@@ -1,5 +1,5 @@
 # Detekt configuration for KotlinMania ports.
-# Configured from shared defaults because this is a line-by-line port of
+# Relaxed from template defaults because this is a line-by-line port of
 # upstream source code; many structural/style rules that make sense for
 # idiomatic Kotlin would create false positives here.
 
@@ -12,6 +12,7 @@ processors:
 potential-bugs:
   active: true
   EqualsWithHashCodeExist: { active: false }
+  DoubleMutabilityForCollection: { active: false } # Rust &mut [T] slices require var + MutableList reassignment
   ExplicitGarbageCollectionCall: { active: true }
   LateinitUsage: { active: true }
   NullCheckOnMutableProperty: { active: true }
