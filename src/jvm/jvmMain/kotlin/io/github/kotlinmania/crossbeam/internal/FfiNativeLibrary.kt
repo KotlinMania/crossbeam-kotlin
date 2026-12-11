@@ -32,10 +32,24 @@ internal object FfiNativeLibrary {
                     else -> throw UnsatisfiedLinkError("Unsupported JNI architecture: $arch")
                 }
             val libraryName = System.mapLibraryName("ffi_jni")
-            val resource = "/io/github/kotlinmania/crossbeam/native/$platform-$architecture/$libraryName"
+            val preferDebug =
+                System.getProperty("kotlinmania.ffi.debug", "").equals("true", ignoreCase = true) ||
+                    System.getenv("KOTLINMANIA_FFI_DEBUG").let { it == "1" || it.equals("true", ignoreCase = true) }
+            val resources =
+                if (preferDebug) {
+                    listOf(
+                        "/io/github/kotlinmania/crossbeam/native/$platform-$architecture/debug/$libraryName",
+                        "/io/github/kotlinmania/crossbeam/native/$platform-$architecture/$libraryName",
+                    )
+                } else {
+                    listOf(
+                        "/io/github/kotlinmania/crossbeam/native/$platform-$architecture/$libraryName",
+                        "/io/github/kotlinmania/crossbeam/native/$platform-$architecture/debug/$libraryName",
+                    )
+                }
             val payload =
-                FfiNativeLibrary::class.java.getResourceAsStream(resource)
-                    ?: throw UnsatisfiedLinkError("Missing packaged Crossbeam JNI payload: $resource").apply {
+                resources.firstNotNullOfOrNull { path -> FfiNativeLibrary::class.java.getResourceAsStream(path) }
+                    ?: throw UnsatisfiedLinkError("Missing packaged Crossbeam JNI payload: ${resources.first()}").apply {
                         addSuppressed(systemFailure)
                     }
             try {
