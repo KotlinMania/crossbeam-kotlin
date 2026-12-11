@@ -1,23 +1,42 @@
-// Crossbeam's generated N-API module, shared by JS and WasmJS on Node.js.
-// Browsers and standalone WASI cannot load native Node addons.
-const fs = require('node:fs');
-const path = require('node:path');
-const platformKey = process.platform + '-' + process.arch;
-const platformDirectory = path.join(__dirname, 'platform', platformKey);
-const release = path.join(platformDirectory, 'Release', 'ffi_native.node');
-const debug = path.join(platformDirectory, 'Debug', 'ffi_native.node');
+const platformMap = { darwin: 'macos', linux: 'linux', win32: 'windows' };
+const archMap = { arm64: 'aarch64', x64: 'x86_64' };
+const hostSlug =
+    platformMap[process.platform] && archMap[process.arch]
+        ? `${platformMap[process.platform]}-${archMap[process.arch]}`
+        : null;
+const preferDebug =
+    process.env.KOTLINMANIA_FFI_DEBUG === '1' ||
+    String(process.env.KOTLINMANIA_FFI_DEBUG || '').toLowerCase() === 'true';
 
-// Only fall back to Debug for this exact OS/architecture when Release is absent.
-// Never load the build host's unqualified binary on another runtime. An existing
-// broken Release binary must surface its original load error.
-if (fs.existsSync(release)) {
-    module.exports = require(release);
-} else if (fs.existsSync(debug)) {
-    module.exports = require(debug);
-} else {
-    throw new Error(
-        'Crossbeam N-API addon is missing for ' + platformKey + '. Expected ' +
-        release + ' or ' + debug + '. Build it on the target host with ' +
-        './gradlew buildNodeFfi or install a package containing that platform.'
-    );
+const candidates = [];
+if (hostSlug) {
+    if (preferDebug) {
+        candidates.push(`./prebuilds/${hostSlug}/debug/ffi_native.node`);
+        candidates.push(`./prebuilds/${hostSlug}/ffi_native.node`);
+    } else {
+        candidates.push(`./prebuilds/${hostSlug}/ffi_native.node`);
+        candidates.push(`./prebuilds/${hostSlug}/debug/ffi_native.node`);
+    }
 }
+if (preferDebug) {
+    candidates.push('./build/Debug/ffi_native.node');
+    candidates.push('./build/Release/ffi_native.node');
+} else {
+    candidates.push('./build/Release/ffi_native.node');
+    candidates.push('./build/Debug/ffi_native.node');
+}
+
+let loaded = null;
+const errors = [];
+for (const candidate of candidates) {
+    try {
+        loaded = require(candidate);
+        break;
+    } catch (err) {
+        errors.push(`${candidate}: ${err.message}`);
+    }
+}
+if (!loaded) {
+    throw new Error('Could not load ffi_native.node addon:\n' + errors.join('\n'));
+}
+module.exports = loaded;
